@@ -1,0 +1,135 @@
+# ═══════════════════════════════════════════════════════════════════
+#  PODCAST INTELLIGENCE AGENT — Environment Configuration
+# ═══════════════════════════════════════════════════════════════════
+
+# ── LangSmith Tracing ───────────────────────────────────────────────
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
+LANGCHAIN_API_KEY=ls__...
+LANGCHAIN_PROJECT=podcast-intelligence-agent
+
+# ───────────────────────────────────────────────────────────────────
+#  LLM Provider Selection
+#  DEFAULT: sarvam (best for Indian language podcasts)
+#  Switch to: openai | anthropic | deepseek | groq | ollama
+# ───────────────────────────────────────────────────────────────────
+LLM_PROVIDER=sarvam
+
+# ── Sarvam AI (DEFAULT — Indian language specialist) ─────────────────
+# Sign up at https://dashboard.sarvam.ai
+SARVAM_API_KEY=
+SARVAM_MODEL=sarvam-2b-v0.5
+SARVAM_BASE_URL=https://api.sarvam.ai
+SARVAM_CHAT_URL=https://api.sarvam.ai/v1/chat/completions
+SARVAM_STT_URL=https://api.sarvam.ai/speech-to-text
+SARVAM_STT_MODEL=saaras:v1
+# Output language for Sarvam responses
+# Options: en-IN | hi-IN | bn-IN | gu-IN | kn-IN | ml-IN |
+#          mr-IN | od-IN | pa-IN | ta-IN | te-IN
+SARVAM_LANGUAGE=hi-IN
+SARVAM_TRANSLITERATE=false
+
+# ── OpenAI ──────────────────────────────────────────────────────────
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o
+
+# ── Anthropic (Claude) ───────────────────────────────────────────────
+ANTHROPIC_API_KEY=sk-ant-...
+ANTHROPIC_MODEL=claude-sonnet-4-20250514
+
+# ── DeepSeek ────────────────────────────────────────────────────────
+DEEPSEEK_API_KEY=sk-...
+DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
+
+# ── Groq (Llama) ─────────────────────────────────────────────────────
+GROQ_API_KEY=gsk_...
+GROQ_MODEL=llama-3.3-70b-versatile
+
+# ── Ollama / Llama (local) ───────────────────────────────────────────
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2
+
+# ───────────────────────────────────────────────────────────────────
+#  Transcription Settings
+#  Provider: sarvam | whisper | youtube | none (text-only mode)
+# ───────────────────────────────────────────────────────────────────
+TRANSCRIPTION_PROVIDER=sarvam
+
+# ── Sarvam STT ───────────────────────────────────────────────────────
+# Used when TRANSCRIPTION_PROVIDER=sarvam
+# Best for: Hindi, Hinglish, Tamil, Marathi, Bengali, Telugu, Kannada
+SARVAM_AUDIO_CHUNK_SECONDS=30     # chunk duration for long audio
+
+# ── Whisper (local, free) ────────────────────────────────────────────
+# Used when TRANSCRIPTION_PROVIDER=whisper
+# Model options: tiny | base | small | medium | large
+WHISPER_MODEL=medium
+WHISPER_LANGUAGE=auto             # auto-detect or specify e.g. hi, ta, mr
+
+# ── YouTube Transcript API (free, instant) ───────────────────────────
+YOUTUBE_TRANSCRIPT_LANGUAGES=en,hi,ta,mr,te,kn,bn,gu,pa
+YOUTUBE_BASE_URL=https://www.youtube.com/watch
+
+# ───────────────────────────────────────────────────────────────────
+#  External Source URLs  (all configurable — no hardcoding in code)
+# ───────────────────────────────────────────────────────────────────
+
+# ── Podcast RSS ──────────────────────────────────────────────────────
+PODCAST_RSS_TIMEOUT=15
+PODCAST_INDEX_API_URL=https://api.podcastindex.org/api/1.0
+PODCAST_INDEX_API_KEY=
+PODCAST_INDEX_SECRET=
+
+# ── SEO / Keyword research ───────────────────────────────────────────
+SERPAPI_URL=https://serpapi.com/search
+SERPAPI_KEY=
+SERPAPI_ENABLED=false
+
+# ── Social media character limits (configurable) ─────────────────────
+TWITTER_CHAR_LIMIT=280
+LINKEDIN_WORD_LIMIT=300
+NEWSLETTER_WORD_LIMIT=250
+BLOG_WORD_MIN=800
+BLOG_WORD_MAX=1200
+
+# ───────────────────────────────────────────────────────────────────
+#  Output Settings
+# ───────────────────────────────────────────────────────────────────
+OUTPUT_LANGUAGE=hi-IN             # Language for all generated content
+                                  # en-IN for English, hi-IN for Hindi, etc.
+GENERATE_BLOG=true
+GENERATE_TWITTER=true
+GENERATE_LINKEDIN=true
+GENERATE_NEWSLETTER=true
+GENERATE_YOUTUBE_DESC=true
+GENERATE_SHOW_NOTES=true
+ENABLE_FACT_CHECK=false           # Set true to cross-check claims via fact-checker
+
+# ───────────────────────────────────────────────────────────────────
+#  Caching
+# ───────────────────────────────────────────────────────────────────
+CACHE_ENABLED=true
+CACHE_DIR=./cache
+CACHE_TTL_SECONDS=86400           # 24 hours
+CACHE_TRANSCRIPT_TTL=604800       # 7 days (transcripts rarely change)
+CACHE_MAX_SIZE_MB=512
+
+# ───────────────────────────────────────────────────────────────────
+#  Logging
+# ───────────────────────────────────────────────────────────────────
+LOG_LEVEL=INFO
+LOG_DIR=./logs
+LOG_FILE=podcast_agent.log
+LOG_ROTATION=daily
+LOG_MAX_BYTES=10485760
+LOG_BACKUP_COUNT=7
+
+# ───────────────────────────────────────────────────────────────────
+#  Agent Settings
+# ───────────────────────────────────────────────────────────────────
+MAX_TOKENS=6000
+MAX_QUOTES_TO_EXTRACT=10
+MAX_CHAPTERS=15
+MAX_INSIGHTS=8
+AUDIO_CHUNK_MB=25                 # Max chunk size for Sarvam STT

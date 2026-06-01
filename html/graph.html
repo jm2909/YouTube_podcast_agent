@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Podcast Intelligence Agent — Orchestration Graph</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: linear-gradient(135deg, #1a1f2e 0%, #16213e 100%);
+    border-bottom: 1px solid #2d3748;
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .header-icon { font-size: 2rem; }
+  .header h1 { font-size: 1.5rem; font-weight: 700; color: #f7fafc; }
+  .header p  { font-size: 0.85rem; color: #a0aec0; margin-top: 4px; }
+  .badge {
+    margin-left: auto;
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .badge span {
+    background: #2d3748; border: 1px solid #4a5568;
+    border-radius: 20px; padding: 4px 12px;
+    font-size: 0.75rem; color: #90cdf4;
+  }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 0;
+    height: calc(100vh - 88px);
+  }
+
+  /* ── Graph area ── */
+  .graph-area {
+    padding: 32px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Pipeline ── */
+  .pipeline {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    width: 100%;
+    max-width: 720px;
+  }
+
+  /* Connector */
+  .connector {
+    width: 2px;
+    height: 28px;
+    background: #4a5568;
+    position: relative;
+  }
+  .connector::after {
+    content: '▼';
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: #4a5568;
+  }
+
+  /* Node cards */
+  .node {
+    background: #1a1f2e;
+    border: 1.5px solid #2d3748;
+    border-radius: 12px;
+    padding: 16px 20px;
+    width: 100%;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .node:hover {
+    border-color: #4299e1;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(66,153,225,0.15);
+  }
+  .node.active {
+    border-color: #4299e1;
+    background: #1a2744;
+    box-shadow: 0 0 0 3px rgba(66,153,225,0.2);
+  }
+
+  .node-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .node-icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; flex-shrink: 0;
+  }
+  .node-name  { font-weight: 600; font-size: 0.95rem; color: #f7fafc; }
+  .node-desc  { font-size: 0.75rem; color: #a0aec0; margin-top: 2px; }
+  .node-badge {
+    margin-left: auto;
+    font-size: 0.65rem; padding: 2px 8px;
+    border-radius: 10px; font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Node type colours */
+  .type-input      { background: #1a3a1a; border-color: #38a169; }
+  .type-input .node-icon { background: #276749; }
+  .type-input .node-badge { background: #276749; color: #c6f6d5; }
+
+  .type-extract    { background: #1a2a3a; border-color: #3182ce; }
+  .type-extract .node-icon { background: #2b4b6f; }
+  .type-extract .node-badge { background: #2b6cb0; color: #bee3f8; }
+
+  .type-generate   { background: #2a1a3a; border-color: #805ad5; }
+  .type-generate .node-icon { background: #553c9a; }
+  .type-generate .node-badge { background: #553c9a; color: #e9d8fd; }
+
+  .type-validate   { background: #3a2a1a; border-color: #dd6b20; }
+  .type-validate .node-icon { background: #7b341e; }
+  .type-validate .node-badge { background: #7b341e; color: #feebc8; }
+
+  .type-end        { background: #1a3a3a; border-color: #319795; }
+  .type-end .node-icon { background: #285e61; }
+  .type-end .node-badge { background: #285e61; color: #b2f5ea; }
+
+  /* Parallel group */
+  .parallel-group {
+    width: 100%;
+    border: 1.5px dashed #4a5568;
+    border-radius: 16px;
+    padding: 20px;
+    position: relative;
+    background: rgba(45,55,72,0.2);
+  }
+  .parallel-label {
+    position: absolute;
+    top: -11px; left: 20px;
+    background: #0f1117;
+    padding: 0 8px;
+    font-size: 0.7rem;
+    color: #718096;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .parallel-nodes {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  /* Conditional routing */
+  .routing-box {
+    width: 100%;
+    background: #1c1f2e;
+    border: 1.5px dashed #805ad5;
+    border-radius: 12px;
+    padding: 12px 16px;
+    text-align: center;
+  }
+  .routing-box .rt { font-size: 0.8rem; color: #b794f4; font-weight: 600; }
+  .routing-box .rd { font-size: 0.72rem; color: #718096; margin-top: 4px; }
+  .routing-paths {
+    display: flex; gap: 12px; margin-top: 12px;
+  }
+  .routing-path {
+    flex: 1; padding: 8px;
+    border-radius: 8px; text-align: center; font-size: 0.72rem;
+  }
+  .path-pass { background: #276749; color: #c6f6d5; }
+  .path-fail { background: #7b341e; color: #feebc8; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: #13161f;
+    border-left: 1px solid #2d3748;
+    overflow-y: auto;
+    padding: 24px;
+  }
+  .sidebar h2 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #90cdf4;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #2d3748;
+  }
+
+  .detail-card {
+    background: #1a1f2e;
+    border: 1px solid #2d3748;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .detail-card h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .detail-card p {
+    font-size: 0.78rem;
+    color: #a0aec0;
+    line-height: 1.6;
+  }
+  .detail-card ul {
+    list-style: none;
+    margin-top: 8px;
+  }
+  .detail-card ul li {
+    font-size: 0.75rem;
+    color: #a0aec0;
+    padding: 3px 0;
+    padding-left: 14px;
+    position: relative;
+  }
+  .detail-card ul li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: #4299e1;
+    font-size: 0.65rem;
+  }
+  .pill {
+    display: inline-block;
+    background: #2d3748;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 0.68rem;
+    color: #90cdf4;
+    margin: 2px;
+    font-family: monospace;
+  }
+
+  /* Provider table */
+  .provider-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .provider-table th {
+    font-size: 0.68rem; color: #718096;
+    text-align: left; padding: 4px 0;
+    border-bottom: 1px solid #2d3748;
+  }
+  .provider-table td {
+    font-size: 0.72rem; color: #a0aec0;
+    padding: 5px 0; border-bottom: 1px solid #1a1f2e;
+  }
+  .default-badge {
+    background: #276749; color: #c6f6d5;
+    font-size: 0.6rem; padding: 1px 6px;
+    border-radius: 8px; margin-left: 4px;
+  }
+
+  /* Legend */
+  .legend { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .legend-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.75rem; color: #a0aec0;
+  }
+  .legend-dot {
+    width: 12px; height: 12px;
+    border-radius: 3px; flex-shrink: 0;
+  }
+
+  /* Tip box */
+  .tip {
+    background: #1a2744;
+    border: 1px solid #2b4b6f;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.75rem;
+    color: #90cdf4;
+    margin-top: 12px;
+  }
+  .tip strong { color: #63b3ed; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">🎙️</div>
+  <div>
+    <h1>Podcast Intelligence Agent</h1>
+    <p>LangGraph Orchestration Graph — 9 Specialist Agents · LangSmith Traced · Sarvam AI Default</p>
+  </div>
+  <div class="badge">
+    <span>LangGraph</span>
+    <span>LangSmith</span>
+    <span>Sarvam AI</span>
+    <span>Whisper</span>
+    <span>YouTube Free</span>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- ── Graph ── -->
+  <div class="graph-area">
+    <div class="pipeline">
+
+      <!-- START -->
+      <div class="node type-input" onclick="showDetail('start')">
+        <div class="node-header">
+          <div class="node-icon">▶</div>
+          <div>
+            <div class="node-name">START</div>
+            <div class="node-desc">Input: YouTube URL · Audio File · Transcript Text · RSS Feed</div>
+          </div>
+          <span class="node-badge">INPUT</span>
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <!-- Transcribe -->
+      <div class="node type-input" onclick="showDetail('transcribe')">
+        <div class="node-header">
+          <div class="node-icon">🎤</div>
+          <div>
+            <div class="node-name">TranscriptionAgent</div>
+            <div class="node-desc">YouTube API (free) · Sarvam STT (Indian) · Whisper (local) · Text passthrough</div>
+          </div>
+          <span class="node-badge">TRANSCRIBE</span>
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <!-- Metadata -->
+      <div class="node type-extract" onclick="showDetail('metadata')">
+        <div class="node-header">
+          <div class="node-icon">🏷️</div>
+          <div>
+            <div class="node-name">MetadataAgent</div>
+            <div class="node-desc">Extracts title, host, guest, domain, podcast type, language</div>
+          </div>
+          <span class="node-badge">EXTRACT</span>
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <!-- Parallel group -->
+      <div class="parallel-group">
+        <div class="parallel-label">⚡ Parallel Fan-out</div>
+        <div class="parallel-nodes">
+
+          <div class="node type-extract" onclick="showDetail('chapters')">
+            <div class="node-header">
+              <div class="node-icon" style="font-size:0.9rem">📑</div>
+              <div>
+                <div class="node-name" style="font-size:0.85rem">ChapterAgent</div>
+                <div class="node-desc" style="font-size:0.7rem">Segments with timestamps, summaries, key points</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="node type-extract" onclick="showDetail('insights')">
+            <div class="node-header">
+              <div class="node-icon" style="font-size:0.9rem">💡</div>
+              <div>
+                <div class="node-name" style="font-size:0.85rem">InsightAgent</div>
+                <div class="node-desc" style="font-size:0.7rem">Frameworks, facts, advice, predictions</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="node type-extract" onclick="showDetail('quotes')">
+            <div class="node-header">
+              <div class="node-icon" style="font-size:0.9rem">💬</div>
+              <div>
+                <div class="node-name" style="font-size:0.85rem">QuoteAgent</div>
+                <div class="node-desc" style="font-size:0.7rem">Shareable quotes with platform fit tags</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="node type-extract" onclick="showDetail('speakers')">
+            <div class="node-header">
+              <div class="node-icon" style="font-size:0.9rem">🎙️</div>
+              <div>
+                <div class="node-name" style="font-size:0.85rem">SpeakerAgent</div>
+                <div class="node-desc" style="font-size:0.7rem">Who said what, speaking distribution</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <!-- Content Factory -->
+      <div class="node type-generate" onclick="showDetail('content')">
+        <div class="node-header">
+          <div class="node-icon">🏭</div>
+          <div>
+            <div class="node-name">ContentFactoryAgent</div>
+            <div class="node-desc">Blog · Twitter Thread · LinkedIn · Newsletter · YouTube Desc · Show Notes</div>
+          </div>
+          <span class="node-badge">GENERATE</span>
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <!-- SEO -->
+      <div class="node type-extract" onclick="showDetail('seo')">
+        <div class="node-header">
+          <div class="node-icon">🔍</div>
+          <div>
+            <div class="node-name">SEOAgent</div>
+            <div class="node-desc">Keywords, optimised title, meta description, hashtags</div>
+          </div>
+          <span class="node-badge">SEO</span>
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <!-- Validator -->
+      <div class="node type-validate" onclick="showDetail('validator')">
+        <div class="node-header">
+          <div class="node-icon">✅</div>
+          <div>
+            <div class="node-name">ValidatorAgent</div>
+            <div class="node-desc">Accuracy · Completeness · Readability · Platform fit · Value add</div>
+          </div>
+          <span class="node-badge">VALIDATE</span>
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <!-- Routing -->
+      <div class="routing-box" onclick="showDetail('routing')">
+        <div class="rt">⚡ Conditional Routing</div>
+        <div class="rd">Quality score threshold check after each validation pass</div>
+        <div class="routing-paths">
+          <div class="routing-path path-pass">✅ score ≥ 75 OR iter ≥ 2<br><strong>→ END</strong></div>
+          <div class="routing-path path-fail">⚠️ score &lt; 75 AND iter &lt; 2<br><strong>→ ContentFactory (re-gen)</strong></div>
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <!-- END -->
+      <div class="node type-end" onclick="showDetail('end')">
+        <div class="node-header">
+          <div class="node-icon">🏁</div>
+          <div>
+            <div class="node-name">END — PodcastIntelligenceResponse</div>
+            <div class="node-desc">All content formats + metadata + transcript + insights + quality score</div>
+          </div>
+          <span class="node-badge">OUTPUT</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Sidebar ── -->
+  <div class="sidebar" id="sidebar">
+
+    <h2>🔌 LLM Providers</h2>
+    <div class="detail-card">
+      <h3>Provider Selection</h3>
+      <table class="provider-table">
+        <tr><th>Provider</th><th>Best For</th></tr>
+        <tr><td><strong>Sarvam</strong> <span class="default-badge">DEFAULT</span></td><td>Indian languages, Hinglish</td></tr>
+        <tr><td>OpenAI</td><td>Best English quality</td></tr>
+        <tr><td>Anthropic</td><td>Long context, nuance</td></tr>
+        <tr><td>DeepSeek</td><td>Cost-effective</td></tr>
+        <tr><td>Groq / Llama</td><td>Fastest inference</td></tr>
+        <tr><td>Ollama</td><td>Local / offline</td></tr>
+      </table>
+      <div class="tip">
+        <strong>Tip:</strong> Set <span class="pill">LLM_PROVIDER=sarvam</span> in .env for Indian language podcasts. Switch to <span class="pill">openai</span> for English.
+      </div>
+    </div>
+
+    <h2>🎤 Transcription</h2>
+    <div class="detail-card">
+      <h3>Three Free Routes</h3>
+      <ul>
+        <li><strong>YouTube URL</strong> — instant, free via youtube-transcript-api. Works for Nikhil Kamath, BeerBiceps, TRS, Lex Fridman</li>
+        <li><strong>Sarvam STT</strong> — best for Hindi, Hinglish, Tamil, Marathi, Bengali, Telugu</li>
+        <li><strong>Whisper (local)</strong> — free, runs on your machine, good for English</li>
+      </ul>
+      <div class="tip">
+        <strong>Indian podcasts:</strong> Use <span class="pill">TRANSCRIPTION_PROVIDER=sarvam</span> for regional language content.
+      </div>
+    </div>
+
+    <h2>📤 Output Formats</h2>
+    <div class="detail-card">
+      <h3>ContentFactoryAgent produces</h3>
+      <ul>
+        <li>📝 Blog post (800–1200 words)</li>
+        <li>🐦 Twitter/X thread (up to 15 tweets)</li>
+        <li>💼 LinkedIn post (300 words)</li>
+        <li>📧 Newsletter digest (250 words)</li>
+        <li>▶️ YouTube description + timestamps</li>
+        <li>📋 Show notes with chapters + resources</li>
+        <li>🔍 SEO keywords + title + meta description</li>
+      </ul>
+      <div class="tip">Toggle any output off in .env:<br>
+        <span class="pill">GENERATE_BLOG=false</span> etc.
+      </div>
+    </div>
+
+    <h2>🌐 Output Language</h2>
+    <div class="detail-card">
+      <h3>Sarvam Language Codes</h3>
+      <ul>
+        <li><span class="pill">hi-IN</span> Hindi (default)</li>
+        <li><span class="pill">en-IN</span> Indian English</li>
+        <li><span class="pill">ta-IN</span> Tamil</li>
+        <li><span class="pill">mr-IN</span> Marathi</li>
+        <li><span class="pill">bn-IN</span> Bengali</li>
+        <li><span class="pill">te-IN</span> Telugu</li>
+        <li><span class="pill">kn-IN</span> Kannada</li>
+        <li><span class="pill">ml-IN</span> Malayalam</li>
+        <li><span class="pill">gu-IN</span> Gujarati</li>
+      </ul>
+      <div class="tip">Set <span class="pill">OUTPUT_LANGUAGE=ta-IN</span> to get all generated content in Tamil.</div>
+    </div>
+
+    <h2>🗺️ Node Legend</h2>
+    <div class="detail-card">
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#38a169"></div>Input / Transcription</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#3182ce"></div>Extraction (parallel)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#805ad5"></div>Generation</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#dd6b20"></div>Validation</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#319795"></div>Output</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4a5568;border:1px dashed #718096"></div>Parallel group</div>
+      </div>
+    </div>
+
+    <h2>⚡ API Endpoints</h2>
+    <div class="detail-card">
+      <ul>
+        <li><span class="pill">POST /process_youtube</span> YouTube URL</li>
+        <li><span class="pill">POST /process_audio</span> Upload mp3/mp4</li>
+        <li><span class="pill">POST /process_text</span> Paste transcript</li>
+        <li><span class="pill">GET /</span> Health check</li>
+        <li><span class="pill">GET /graph/visualise</span> Mermaid diagram</li>
+        <li><span class="pill">GET /cache/stats</span> Cache usage</li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const details = {
+    start:      { title: "Input Sources", icon: "▶", desc: "The pipeline accepts four input types. You only need to provide one.", items: ["YouTube URL — fastest, free transcription via youtube-transcript-api", "Audio file upload — MP3, MP4, WAV transcribed by Sarvam STT or Whisper", "Transcript text — paste a transcript directly, skips transcription", "RSS feed URL — fetches podcast feed metadata and audio link"] },
+    transcribe: { title: "TranscriptionAgent", icon: "🎤", desc: "Routes to the best transcription method based on input type and TRANSCRIPTION_PROVIDER setting.", items: ["YouTube: instant free transcripts via youtube-transcript-api — no API key needed", "Sarvam STT (saaras:v1): best for Hindi, Hinglish, Tamil, Marathi, Bengali — chunks audio into 30s segments", "Whisper (local): free, runs on CPU/GPU, good for English, supports 99 languages", "Text passthrough: no transcription needed — goes directly to metadata extraction", "All transcripts cached for 7 days — same episode never transcribed twice"] },
+    metadata:   { title: "MetadataAgent", icon: "🏷️", desc: "Reads the transcript and extracts structured podcast metadata using the LLM.", items: ["Podcast title and episode number", "Host and guest name(s)", "Podcast type: interview | solo | panel | debate", "Domain: business | tech | health | politics | culture | entertainment | general", "Language spoken (used to set processing context)", "Platform: youtube | spotify | rss | upload"] },
+    chapters:   { title: "ChapterAgent", icon: "📑", desc: "Divides the transcript into logical topic-based chapters with timestamps.", items: ["Up to 15 chapters (configurable via MAX_CHAPTERS)", "Uses actual timestamps from segments when available", "Each chapter has: title, start/end time, summary, 2-4 key points", "Used by ContentFactory for YouTube description timestamps", "Also used in show notes generation"] },
+    insights:   { title: "InsightAgent", icon: "💡", desc: "Extracts the most genuinely valuable insights — not generic summaries.", items: ["Framework: mental models and structured thinking", "Fact: surprising or counter-intuitive data points", "Opinion: strong expert/guest viewpoints", "Prediction: forward-looking claims about the future", "Advice: practical, actionable recommendations", "Story: powerful anecdotes that illustrate a point", "Up to 8 insights (configurable via MAX_INSIGHTS)"] },
+    quotes:     { title: "QuoteAgent", icon: "💬", desc: "Finds the most shareable, standalone quotes from the podcast.", items: ["Up to 10 quotes (configurable via MAX_QUOTES_TO_EXTRACT)", "Each quote tagged with speaker name and timestamp", "Platform fit labels: twitter | linkedin | instagram", "Checks standalone-ness — quote must make sense without context", "Used directly in content generation for pull quotes"] },
+    speakers:   { title: "SpeakerAgent", icon: "🎙️", desc: "Identifies who said what — crucial for interview-format podcasts.", items: ["Distinguishes host questions from guest answers", "Speaking time distribution (host 35% vs guest 65%)", "Top 5 host questions extracted", "Top 5 guest key statements extracted", "Attribution corrects content factory output for proper quote sourcing"] },
+    content:    { title: "ContentFactoryAgent", icon: "🏭", desc: "Generates all output formats in one agent using the extracted knowledge.", items: ["Blog post: 800-1200 words, H2/H3 structure, inline quotes, SEO optimised", "Twitter/X thread: hook → numbered insights → CTA, each tweet under 280 chars", "LinkedIn post: professional, 300 words, 3-5 bullet points, 3 hashtags max", "Newsletter digest: 250 words, subject line, 3-para summary, 3 takeaways, quote of episode", "YouTube description: chapters with timestamps, SEO optimised, subscribe CTA", "Show notes: guest bio, key topics, resources, transcript excerpt", "All output in OUTPUT_LANGUAGE (default: hi-IN with Sarvam)"] },
+    seo:        { title: "SEOAgent", icon: "🔍", desc: "Generates SEO metadata for all content formats.", items: ["10-15 target keywords based on episode content", "SEO-optimised title (60 char max)", "Meta description (155 char max)", "5 relevant social media hashtags", "Data injected into all generated content formats"] },
+    validator:  { title: "ValidatorAgent", icon: "✅", desc: "Quality gate scoring on 5 dimensions (0-20 each = 100 total).", items: ["Accuracy (0-20): content faithfully represents the podcast", "Completeness (0-20): key insights and moments captured", "Readability (0-20): well-written and engaging", "Platform fit (0-20): each format appropriate for its platform", "Value add (0-20): goes beyond simple summarisation", "Score ≥ 75 → passes. Score < 75 → ContentFactory re-generates"] },
+    routing:    { title: "Conditional Routing", icon: "⚡", desc: "After each validation pass, the router decides whether to accept or improve the output.", items: ["score ≥ 75 OR iterations ≥ 2 → END (accept result)", "score < 75 AND iterations < 2 → ContentFactory (regenerate)", "Maximum 2 validation iterations to prevent infinite loops", "Quality issues from validator are passed to ContentFactory for targeted improvement"] },
+    end:        { title: "PodcastIntelligenceResponse", icon: "🏁", desc: "The complete structured response returned to the API caller.", items: ["metadata: title, host, guest, domain, type, platform", "transcript: full text + timestamped segments", "chapters: list of chapters with summaries", "key_insights: extracted insights by category", "highlight_quotes: shareable quotes with platform tags", "content: blog + twitter + linkedin + newsletter + youtube + show_notes + SEO", "quality_score: 0-100 from validator", "provider_used + model_used + transcription_used", "cached: true if result was served from cache"] },
+  };
+
+  function showDetail(key) {
+    const d = details[key];
+    if (!d) return;
+
+    document.querySelectorAll('.node, .routing-box').forEach(n => n.classList.remove('active'));
+    event.currentTarget.classList.add('active');
+
+    const sidebar = document.getElementById('sidebar');
+    const old = sidebar.querySelector('.selected-detail');
+    if (old) old.remove();
+
+    const el = document.createElement('div');
+    el.className = 'selected-detail';
+    el.innerHTML = `
+      <h2>📌 Selected Node</h2>
+      <div class="detail-card" style="border-color:#4299e1">
+        <h3>${d.icon} ${d.title}</h3>
+        <p>${d.desc}</p>
+        <ul>${d.items.map(i => `<li>${i}</li>`).join('')}</ul>
+      </div>
+    `;
+    sidebar.insertBefore(el, sidebar.firstChild);
+    sidebar.scrollTop = 0;
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,7 @@
+.env
+venv/*
+cache/*
+logs/*
+process_youtube.json
+.DS_Store
+__pycache__
